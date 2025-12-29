@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>AI Research Agent - Anti-Gravity</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    :root { --bg: #ffffff; --text: #202124; --accent: #4285f4; --glass: rgba(255,255,255,0.8); --border: #dfe1e5; }
+    body.dark { --bg: #121212; --text: #e8eaed; --accent: #8ab4f8; --glass: rgba(30,30,30,0.85); --border: #3c4043; }
+    body.academic { --bg: #f4f1ea; --text: #2c3e50; --accent: #1a73e8; --glass: rgba(255,255,255,0.95); --border: #dcdcdc; }
+    
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; justify-content: center; align-items: center; transition: background 0.5s; }
+    
+    #gravity-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+    
+    .container { position: relative; z-index: 10; background: var(--glass); backdrop-filter: blur(15px); border: 1px solid var(--border); padding: 3rem; border-radius: 30px; text-align: center; width: 90%; max-width: 500px; box-shadow: 0 20px 60px rgba(0,0,0,0.1); animation: floatContainer 6s ease-in-out infinite; }
+    @keyframes floatContainer { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+    
+    .icon-float { display: inline-block; font-size: 3rem; margin-bottom: 10px; animation: iconFloat 3s ease-in-out infinite; }
+    @keyframes iconFloat { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-10px) rotate(5deg); } }
+    
+    input[type="text"], select { width: 100%; padding: 12px 20px; margin-bottom: 20px; border-radius: 25px; border: 1px solid var(--border); background: var(--bg); color: var(--text); outline: none; }
+    #startBtn { background: var(--accent); color: white; border: none; padding: 14px 35px; border-radius: 30px; font-weight: 600; cursor: pointer; transition: 0.3s; width: 100%; }
+    
+    .download-btn { display: inline-block; margin: 10px; padding: 12px 25px; border: 1px solid var(--accent); border-radius: 25px; color: var(--accent); text-decoration: none; transition: 0.3s; animation: iconFloat 4s ease-in-out infinite; }
+    .download-btn:hover { background: var(--accent); color: white; }
+    .hidden { display: none !important; }
+    .spinner { width: 40px; height: 40px; border: 4px solid rgba(0,0,0,0.1); border-top-color: var(--accent); border-radius: 50%; margin: 20px auto; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body class="google">
+
+<canvas id="gravity-canvas"></canvas>
+
+<div class="container">
+  <div class="icon-float">🔍</div>
+  <h1>Research Agent</h1>
+  <select id="theme" onchange="changeTheme()"><option value="google">Google Theme</option><option value="dark">Dark Theme</option><option value="academic">Academic Theme</option></select>
+  <input id="topic" type="text" placeholder="Enter research topic..." autocomplete="off" />
+  <button id="startBtn" onclick="startResearch()">Start Research</button>
+  <div id="loading" class="hidden"><div class="spinner"></div><p>Bending gravity to find data...</p></div>
+  <div id="downloads" class="hidden">
+    <a id="docx" class="download-btn" href="#" download>📄 DOCX</a>
+    <a id="ppt" class="download-btn" href="#" download style="animation-delay: 1s;">📊 PPT</a>
+  </div>
+</div>
+
+<script>
+  // --- PHYSICS ENGINE ---
+  const canvas = document.getElementById('gravity-canvas');
+  const ctx = canvas.getContext('2d');
+  let particles = [];
+  const mouse = { x: null, y: null, radius: 150 };
+  window.addEventListener('mousemove', (e) => { mouse.x = e.x; mouse.y = e.y; });
+
+  class Particle {
+    constructor() { this.init(); }
+    init() {
+      this.x = Math.random() * canvas.width;
+      this.y = Math.random() * canvas.height;
+      this.size = Math.random() * 3 + 1;
+      this.speedY = Math.random() * 0.5 + 0.2;
+      const gColors = ['#4285f4', '#ea4335', '#fbbc05', '#34a853'];
+      this.color = document.body.classList.contains('google') ? gColors[Math.floor(Math.random()*4)] : '#4285f433';
+    }
+    draw() { ctx.fillStyle = this.color; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill(); }
+    update() {
+      this.y += this.speedY; if (this.y > canvas.height) this.y = -5;
+      let dx = mouse.x - this.x; let dy = mouse.y - this.y; let dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist < mouse.radius) { this.x -= (dx/dist) * 5; this.y -= (dy/dist) * 5; }
+    }
+  }
+
+  function init() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; particles = []; for(let i=0; i<100; i++) particles.push(new Particle()); }
+  function animate() { ctx.clearRect(0,0,canvas.width, canvas.height); particles.forEach(p => { p.update(); p.draw(); }); requestAnimationFrame(animate); }
+
+  // --- APP LOGIC ---
+  function changeTheme() { document.body.className = document.getElementById('theme').value; init(); }
+
+  async function startResearch() {
+    const topic = document.getElementById("topic").value.trim();
+    if (!topic) return alert("Please enter a topic");
+    
+    document.getElementById("loading").classList.remove("hidden");
+    document.getElementById("downloads").classList.add("hidden");
+    document.getElementById("startBtn").disabled = true;
+
+    try {
+      const response = await fetch("http://127.0.0.1:5000/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic, theme: document.getElementById("theme").value })
+      });
+      const data = await response.json();
+      document.getElementById("docx").href = data.docx;
+      document.getElementById("ppt").href = data.ppt;
+      document.getElementById("downloads").classList.remove("hidden");
+    } catch (e) { alert("Error connecting to backend"); }
+    finally { document.getElementById("loading").classList.add("hidden"); document.getElementById("startBtn").disabled = false; }
+  }
+
+  window.addEventListener('resize', init); init(); animate();
+</script>
+</body>
+</html>

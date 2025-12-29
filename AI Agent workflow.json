@@ -1,0 +1,216 @@
+{
+  "name": "AI Agent workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ai-research-agent",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -704,
+        304
+      ],
+      "id": "fcf552dc-d9f6-4147-a465-700eea2bd0b8",
+      "name": "Webhook",
+      "webhookId": "e738acb2-c794-4ff2-b965-2e9ff072d0b2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8f62c065-d2ee-4466-8d65-6ac9e6bc8249",
+              "name": "topic",
+              "value": "={{ $json.body.topic || $json.topic }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -496,
+        304
+      ],
+      "id": "f35e64c3-1a8c-4345-a7cb-b16e5d74624a",
+      "name": "Extract Topic"
+    },
+    {
+      "parameters": {
+        "url": "https://serpapi.com/search.json",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $node[\"Extract Topic\"].json[\"topic\"] + \" diagram\" }}"
+            },
+            {
+              "name": "tbm",
+              "value": "isch"
+            },
+            {
+              "name": "api_key",
+              "value": "={{ $env.SERP_API_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -48,
+        304
+      ],
+      "id": "d94cd7ea-aeca-4b14-a408-b42b13195c1f",
+      "name": "Image Search"
+    },
+    {
+      "parameters": {
+        "jsCode": "const research = $node[\"Grok Research\"].json.choices[0].message.content;\nconst images = $node[\"Image Search\"].json.images_results.slice(0,5);\n\nreturn [\n  {\n    json: {\n      topic: $node[\"Extract Topic\"].json.topic,\n      research,\n      images\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        304
+      ],
+      "id": "01d0ee59-3baf-4e6d-a1e5-fc00ebea40b9",
+      "name": "Format Final Output"
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        480,
+        304
+      ],
+      "id": "bf598111-ea46-474a-b414-bb31e6dc6eb8",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "key",
+              "value": "={{ $env.GROQ_API_KEY }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"llama-3.1-8b-instant\",\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Do detailed academic research on {{ $node['Extract Topic'].json['topic'] }}. Include introduction, key concepts, applications, advantages, challenges, and conclusion.\"\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -272,
+        304
+      ],
+      "id": "af6649b3-32e0-40a0-93fc-db1ed22fc811",
+      "name": "Grok Research",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "MdDN0ZjjMpT3kcpR",
+          "name": "Grok API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Extract Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Topic": {
+      "main": [
+        [
+          {
+            "node": "Grok Research",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image Search": {
+      "main": [
+        [
+          {
+            "node": "Format Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Final Output": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grok Research": {
+      "main": [
+        [
+          {
+            "node": "Image Search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {},
+  "versionId": "f0682da7-7648-4c3d-9cb7-bd3f9bf8e780",
+  "meta": {
+    "templateId": "ready-to-run-ai-workflow",
+    "templateCredsSetupCompleted": true,
+    "instanceId": "69aff2a6a270bb3f787e496ff7f739ec32d3cce68efe5993fde91c74eec0f758"
+  },
+  "id": "mtqQCP7UPUDAz6Cp",
+  "tags": []
+}
